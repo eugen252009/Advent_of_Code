@@ -1,12 +1,12 @@
 .DEFAULT_GOAL := help
-LANG_GOALS := $(filter js c rust,$(MAKECMDGOALS))
-.PHONY: js c rust test
+LANG_GOALS := $(filter js c,$(MAKECMDGOALS))
+.PHONY: js c test
 ifneq ($(filter test,$(MAKECMDGOALS)),)
 ifneq ($(words $(LANG_GOALS)),1)
-$(error Usage: make js|c|rust test [DAY=03])
+$(error Usage: make js test or make c test [DAY=03])
 endif
 ifneq ($(words $(MAKECMDGOALS)),2)
-$(error Usage: make js|c|rust test [DAY=03])
+$(error Usage: make js test or make c test [DAY=03])
 endif
 TEST_FLAG := --test
 endif
@@ -15,10 +15,11 @@ test:
 	@:
 
 js:
-	node scripts/run-js.mjs $(TEST_FLAG) $(if $(DAY),'$(DAY)')
+	node --test
 
-c rust:
-	python3 scripts/run-native.py $@ $(if $(DAY),'$(DAY)') $(TEST_FLAG)
+c: export CC := $(CC)
+c:
+	@sh scripts/run-c.sh $(TEST_FLAG) $(if $(DAY),'$(DAY)')
 
 .PHONY: build help next_year fetch doctor
 
@@ -45,16 +46,18 @@ build:
 	cd fetchPuzzles && go build -o ../getPuzzle .
 
 next_year:
-	@python3 scripts/aoc.py next_year $(if $(YEAR),--year $(YEAR))
+	@node scripts/next-year.mjs $(if $(YEAR),'$(YEAR)')
 
 fetch:
-	@python3 scripts/aoc.py fetch $(FETCH_ARGS) $(if $(YEAR),--year $(YEAR))
+	cd fetchPuzzles && go run . -output ../days -cookie ../cookie $(if $(YEAR),-year '$(YEAR)') $(if $(filter all,$(FETCH_ARGS)),-all,$(if $(FETCH_ARGS),-day '$(patsubst 0%,%,$(FETCH_ARGS))',-today))
 
 help:
 	@echo 'make next_year [YEAR=2027]  Neuen Jahres-Worktree vorbereiten'
+	@echo 'make fetch                 Heutige AoC-Aufgabe und Input laden (1.–25. Dez.)'
 	@echo 'make fetch 03 [YEAR=2027]   Aufgabe und Input für Tag 03 laden'
 	@echo 'make fetch all [YEAR=2024] Alle Tage eines abgeschlossenen Jahres laden'
-	@echo 'make js|c|rust [DAY=03]    Lösung starten (Standardtag: bootstrap.js)'
-	@echo 'make js|c|rust test        Tests der gewählten Sprache ausführen'
+	@echo 'make js [test]             JS-/TS-Tests mit Node ausführen'
+	@echo 'make c [DAY=03]            C-Lösung starten (Standardtag: bootstrap.js)'
+	@echo 'make c test [DAY=03]       C-Tests ausführen (Standard: alle Tage)'
 	@echo 'make build                 Downloader bauen'
-	@echo 'make doctor                Python, Node.js, Go und Cookie prüfen'
+	@echo 'make doctor                Node.js, Go und Cookie prüfen'

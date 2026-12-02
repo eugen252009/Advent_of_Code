@@ -40,17 +40,18 @@ func main() {
 	}
 }
 
-func parseOptions(args []string, branch string, out io.Writer) (options, error) {
+func parseOptions(args []string, branch string, now time.Time, out io.Writer) (options, error) {
 	o := options{}
 	fs := flag.NewFlagSet("getPuzzle", flag.ContinueOnError)
 	fs.SetOutput(out)
 	fs.IntVar(&o.year, "year", 0, "Jahr (Standard: aktueller Jahres-Branch)")
 	fs.IntVar(&o.day, "day", 0, "Tag 1–25")
+	today := fs.Bool("today", false, "Heutigen AoC-Tag laden (1.–25. Dezember)")
 	fs.BoolVar(&o.all, "all", false, "Alle 25 Tage laden (nur für abgeschlossene Jahre)")
 	fs.StringVar(&o.output, "output", "days", "Zielverzeichnis relativ zum Arbeitsverzeichnis")
 	fs.StringVar(&o.cookie, "cookie", "cookie", "Datei mit session=DEIN_WERT")
 	fs.Usage = func() {
-		fmt.Fprintln(out, "Usage: getPuzzle -day 3 [-year 2024]\n       getPuzzle 03 | getPuzzle TAG JAHR | getPuzzle JAHR\nFlags müssen vor Positionsargumenten stehen.")
+		fmt.Fprintln(out, "Usage: getPuzzle -today | getPuzzle -day 3 [-year 2024]\n       getPuzzle 03 | getPuzzle TAG JAHR | getPuzzle JAHR\nFlags müssen vor Positionsargumenten stehen.")
 		fs.PrintDefaults()
 	}
 	if len(args) == 1 && (args[0] == "h" || args[0] == "?") {
@@ -62,8 +63,8 @@ func parseOptions(args []string, branch string, out io.Writer) (options, error) 
 	}
 	positional := fs.Args()
 	if len(positional) > 0 {
-		if o.year != 0 || o.day != 0 || o.all {
-			return o, fmt.Errorf("Positionsargumente nicht mit -year, -day oder -all mischen")
+		if o.year != 0 || o.day != 0 || o.all || *today {
+			return o, fmt.Errorf("Positionsargumente nicht mit -year, -day, -today oder -all mischen")
 		}
 		number, err := strconv.Atoi(positional[0])
 		if err != nil {
@@ -97,13 +98,27 @@ func parseOptions(args []string, branch string, out io.Writer) (options, error) 
 	if o.year < 2015 || o.year > 2099 {
 		return o, fmt.Errorf("Jahres-Branch verwenden oder -year zwischen 2015 und 2099 angeben")
 	}
+	if *today {
+		if o.day != 0 || o.all {
+			return o, fmt.Errorf("-today nicht mit -day oder -all kombinieren")
+		}
+		// AoC unlocks at midnight Eastern time, which is UTC-5 in December.
+		aocDate := now.In(time.FixedZone("EST", -5*60*60))
+		if aocDate.Month() != time.December || aocDate.Day() > 25 {
+			return o, fmt.Errorf("heutigen AoC-Tag gibt es nur vom 1. bis 25. Dezember (UTC-5); Tag ausdrücklich angeben, z. B. make fetch 03")
+		}
+		if o.year != aocDate.Year() {
+			return o, fmt.Errorf("heutiger AoC-Tag gehört zum Jahr %d; Jahres-Worktree wechseln oder Tag ausdrücklich angeben", aocDate.Year())
+		}
+		o.day = aocDate.Day()
+	}
 	if o.all && o.day != 0 {
 		return o, fmt.Errorf("-all und -day schließen sich aus")
 	}
 	if !o.all && (o.day < 1 || o.day > 25) {
 		return o, fmt.Errorf("Tag muss zwischen 1 und 25 liegen")
 	}
-	if o.all && o.year >= time.Now().Year() {
+	if o.all && o.year >= now.Year() {
 		return o, fmt.Errorf("-all nur für abgeschlossene Jahre verwenden; aktuelle Tage einzeln laden")
 	}
 	if strings.TrimSpace(o.output) == "" {
@@ -114,7 +129,7 @@ func parseOptions(args []string, branch string, out io.Writer) (options, error) 
 
 func run(ctx context.Context, args []string, out io.Writer) error {
 	branch, _ := exec.CommandContext(ctx, "git", "branch", "--show-current").Output()
-	o, err := parseOptions(args, strings.TrimSpace(string(branch)), out)
+	o, err := parseOptions(args, strings.TrimSpace(string(branch)), time.Now(), out)
 	if err != nil {
 		return err
 	}

@@ -27,8 +27,7 @@ check_version() {
     fi
 }
 
-check_version Python python3 3.9 --version
-check_version Node.js node 22.0 --version
+check_version Node.js node 22.18 --version
 go_min=$(awk '$1 == "go" { print $2; exit }' fetchPuzzles/go.mod)
 if [ -n "$go_min" ]; then
     check_version Go go "$go_min" version

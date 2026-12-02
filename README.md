@@ -7,7 +7,8 @@ days/day-XX/
 ├── README.md       # Aufgabe, falls vorhanden
 ├── input           # gemeinsamer persönlicher Input, gitignored
 ├── example.txt     # Beispielinput, falls vorhanden
-└── <sprache>/      # js, ts, python, c, cpp, go, rust, bash
+├── js/            # JavaScript und TypeScript
+└── c/             # C-Lösungen und Tests
 utils/<sprache>/    # gemeinsame Helfer
 ```
 
@@ -15,25 +16,28 @@ Alternative Ansätze liegen im Sprachordner, zusätzliche Aufgabenfassungen unte
 
 ## Einrichtung prüfen
 
-`make doctor` prüft Python, Node.js, die Go-Mindestversion aus `fetchPuzzles/go.mod` und die lokale Datei `cookie`. Führe den Befehl im Jahres-Worktree aus. Der Cookie-Wert wird weder ausgegeben noch online geprüft.
+`make doctor` prüft Node.js, die Go-Mindestversion aus `fetchPuzzles/go.mod` und die lokale Datei `cookie`. Führe den Befehl im Jahres-Worktree aus. Der Cookie-Wert wird weder ausgegeben noch online geprüft.
 
 ## Download
 
-Go ab 1.26, Python ab 3.9, Git und GNU Make erforderlich. Im Branch-Hauptverzeichnis eine lokale `cookie`-Datei mit dem Wert des AoC-Cookies `session` anlegen (`session=` ist optional):
+Für Downloads brauchst du Go ab 1.26, Git und GNU Make. `make next_year` braucht Node.js und Git. Im Branch-Hauptverzeichnis eine lokale `cookie`-Datei mit dem Wert des AoC-Cookies `session` anlegen (`session=` ist optional):
 
 ```sh
+make fetch                 # heutiger AoC-Tag (1.–25. Dezember, UTC−5)
 make fetch 03
 make fetch all             # nur abgeschlossene Jahre
 make next_year             # neuen Jahres-Worktree vorbereiten
 ```
 
+Ohne Tagesangabe lädt `make fetch` nur vom 1. bis 25. Dezember im aktuellen AoC-Jahr. Für ältere Aufgaben gib den Tag ausdrücklich an.
+
 Downloads überschreiben `README.md` und `input` des jeweiligen Tages. Cookies und persönliche Inputs niemals committen.
 
 ## Lösungen ausführen
 
-Für JavaScript (Node.js ab 22) ändere `DAY` in `bootstrap.js` und starte `make js`. `make js DAY=03` wählt einmalig einen anderen Tag; `make js DAY=all` startet alle JS-Module mit vorhandenem Input.
+`make js` und `make js test` starten `node --test` im Repo-Hauptverzeichnis. Verwende Node.js ab 22.18 für `.ts`-Dateien ohne zusätzliche Flags. Leg Tests als `*.test.js` oder `*.test.ts` unter `days/day-XX/js/` ab.
 
-Der Einstiegspunkt ist `days/day-XX/js/dayXX.js`. Starte ihn aus dem Sprachordner mit `node dayXX.js`, oder nutze `make js DAY=XX` im Repo-Hauptverzeichnis. Der Einstiegspunkt kann `part1` und `part2` aus separaten Dateien importieren und exportieren. Der Runner übergibt den Tagesinput an die Funktionen:
+Ein eigenständiges Programm kannst du direkt mit `node days/day-XX/js/dayXX.js` starten. Für Module mit dem Einstiegspunkt `dayXX.js` steht auch `node scripts/run-js.mjs 03` (oder `all`) bereit. Dieser Runner übergibt den Tagesinput an die exportierten Funktionen:
 
 ```js
 export function part1(input) {
@@ -49,18 +53,13 @@ import { readInput } from "../../../bootstrap.js";
 const input = readInput(import.meta.url);
 ```
 
-### C, Rust und Tests
+### C
 
 | Befehl | Verhalten |
 | --- | --- |
-| `make js test` | Führt `*.test.js`-Dateien aus; andernfalls ruft es vorhandene `Tests()`- oder `test()`-Funktionen auf. |
-| `make c` | Kompiliert `c/main.c` oder startet die separat kompilierten `c/part*.c`. |
-| `make c test` | Kompiliert und startet jede eigenständige `c/test*.c` mit eigenem `main()`. |
-| `make rust` | Startet das Tagesprojekt mit Cargo; bei mehreren Binaries z. B. `BIN=part1` angeben. |
-| `make rust test` | Führt `cargo test` für jedes Rust-Tagesprojekt aus. |
+| `make c [DAY=03]` | Kompiliert und startet `c/main.c` oder die einzelnen `c/part*.c`. Ohne `DAY` gilt der Tag aus `bootstrap.js`. |
+| `make c test [DAY=03]` | Kompiliert und startet jede eigenständige `c/test*.c` mit eigenem `main()`. Ohne `DAY` werden alle Tage durchsucht. |
 
-Die Testbefehle durchsuchen alle Tage; mit `DAY=03` beschränkst du sie auf einen Tag. Normale Läufe nutzen `DAY` aus `bootstrap.js`, wenn kein Tag angegeben ist. C und Rust starten im Sprachordner und erhalten den Input-Pfad `../input` als Argument. C benötigt einen Compiler (`CC`, Standard `cc`), Rust benötigt Cargo. Ältere Rust-Projekte mit `include_str!` für den persönlichen Input benötigen ihn auch beim Kompilieren der Tests.
-
-Eigenständige Programme aus dem jeweiligen Sprachordner starten. Abhängigkeiten und Build-Befehle stehen in der jeweiligen `package.json`, `Cargo.toml` oder `Makefile`. Tagesinputs liegen eine Ebene über dem Sprachordner. Bei Rust-Dateien mit `include_str!` muss der Input vor dem Kompilieren vorliegen.
+C-Lösungen starten im Sprachordner und erhalten `../input` als Argument. C benötigt einen Compiler (`CC`, Standard `cc`).
 
 Downloader-Tests ohne echte AoC-Anfragen: `make -C fetchPuzzles test`.

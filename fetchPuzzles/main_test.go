@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestOptions(t *testing.T) {
@@ -31,12 +32,44 @@ func TestOptions(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			o, err := parseOptions(tc.args, tc.branch, io.Discard)
+			o, err := parseOptions(tc.args, tc.branch, time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC), io.Discard)
 			if (err != nil) != tc.fail {
 				t.Fatalf("options=%+v error=%v", o, err)
 			}
 			if err == nil && o.output != "days" {
 				t.Fatalf("wrong layout: %s", o.output)
+			}
+		})
+	}
+}
+
+func TestToday(t *testing.T) {
+	cases := []struct {
+		name   string
+		utc    string
+		branch string
+		extra  []string
+		day    int // zero means the command must fail
+	}{
+		{"before opening", "2026-12-01T04:59:59Z", "2026", nil, 0},
+		{"first unlock", "2026-12-01T05:00:00Z", "2026", nil, 1},
+		{"still day one", "2026-12-02T04:59:59Z", "2026", nil, 1},
+		{"last day", "2026-12-26T04:59:59Z", "2026", nil, 25},
+		{"after event", "2026-12-26T05:00:00Z", "2026", nil, 0},
+		{"old branch", "2026-12-02T05:00:00Z", "2025", nil, 0},
+		{"explicit current year", "2026-12-02T05:00:00Z", "main", []string{"-year", "2026"}, 2},
+		{"explicit day conflict", "2026-12-02T05:00:00Z", "2026", []string{"-day", "3"}, 0},
+		{"all conflict", "2026-12-02T05:00:00Z", "2026", []string{"-all"}, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			now, err := time.Parse(time.RFC3339, tc.utc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			o, err := parseOptions(append([]string{"-today"}, tc.extra...), tc.branch, now, io.Discard)
+			if (tc.day == 0 && err == nil) || (tc.day != 0 && (err != nil || o.day != tc.day || o.year != 2026)) {
+				t.Fatalf("expected day %d (0 means error); options=%+v error=%v", tc.day, o, err)
 			}
 		})
 	}
